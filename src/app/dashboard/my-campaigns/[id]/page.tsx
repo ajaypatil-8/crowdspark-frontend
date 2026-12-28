@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import MilestonesManager   from "@/components/dashboard/MilestonesManager";
 import { useTheme } from "@/contexts/ThemeContext";
-import { projectApi, exploreApi, type ProjectFullDetailsResponse } from "@/lib/api";
+import { projectApi, analyticsApi, type ProjectFullDetailsResponse } from "@/lib/api";
 import AnalyticsDashboard from "@/components/dashboard/AnalyticsDashboard";
 import { StatCard } from "@/components/dashboard/widgets";
 
@@ -47,9 +47,9 @@ function MiniBarChart({
           <motion.div
             key={i}
             initial={{ height: 0 }}
-            animate={{ height: `${Math.max(pct, 4)}%` }}
+            animate={{ height: `${Math.max(pct, 0)}%` }}
             transition={{ duration: 0.6, delay: i * 0.04, ease: [0.22, 1, 0.36, 1] }}
-            title={`Day ${i + 1}: ₹${v.toLocaleString("en-IN")}`}
+            title={`Record ${i + 1}: ₹${v.toLocaleString("en-IN")}`}
             style={{
               flex: 1,
               borderRadius: 4,
@@ -258,17 +258,19 @@ export default function CampaignAnalyticsPage() {
   const [error, setError]       = useState<string | null>(null);
 const [activeTab, setActiveTab] = useState<"overview" | "analytics" | "rewards" | "activity" | "milestones" | "fulfillment">("overview");
 
-  // Simulated daily funding data (replace with real API when available)
-  const mockDailyData = Array.from({ length: 14 }, (_, i) => {
-    const base = (project?.currentAmount ?? 50000) / 14;
-    return Math.round(base * (0.5 + Math.random()));
-  });
+  const [dailyFunding, setDailyFunding] = useState<{date: string; value: number}[] | null>(null);
+  useEffect(() => {
+    if (!Number.isSafeInteger(id) || id <= 0) return;
+    let active = true;
+    analyticsApi.getAnalytics(id).then(data => { if (active) setDailyFunding(data.dailyFunding.slice(-14)); }).catch(() => { if (active) setDailyFunding(null); });
+    return () => { active = false; };
+  }, [id]);
 
   const fetchProject = useCallback(async () => {
     if (!id || isNaN(id)) { router.push("/dashboard/my-campaigns"); return; }
     setLoading(true); setError(null);
     try {
-      const data = await exploreApi.getFullDetails(id);
+      const data = await projectApi.myProjectDetails(id);
       setProject(data);
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : "Failed to load campaign");
@@ -720,13 +722,13 @@ const [activeTab, setActiveTab] = useState<"overview" | "analytics" | "rewards" 
                       color: "var(--text-muted)", textTransform: "uppercase",
                       letterSpacing: "0.1em", margin: "0 0 3px",
                     }}>
-                      Daily Funding Activity
+                      Cumulative Funding
                     </p>
                     <p style={{
                       fontFamily: "Syne, sans-serif", fontWeight: 700, fontSize: 14,
                       color: "var(--text)", margin: 0,
                     }}>
-                      Last 14 days
+                      Last 14 reported days
                     </p>
                   </div>
                   <div style={{
@@ -738,13 +740,13 @@ const [activeTab, setActiveTab] = useState<"overview" | "analytics" | "rewards" 
                     display: "flex", alignItems: "center", gap: 5,
                   }}>
                     <TrendingUp size={12} />
-                    Live data
+                    API data
                   </div>
                 </div>
-                <MiniBarChart data={mockDailyData} color={progressColor} height={100} />
+                {dailyFunding && dailyFunding.length > 0 ? <MiniBarChart data={dailyFunding.map(point => point.value)} color={progressColor} height={100} /> : <p style={{ padding: "24px 0", color: "var(--text-muted)" }}>No funding history available.</p>}
                 <div style={{ display: "flex", justifyContent: "space-between", marginTop: 8 }}>
-                  <span style={{ fontFamily: "DM Sans, sans-serif", fontSize: 11, color: "var(--text-muted)" }}>14 days ago</span>
-                  <span style={{ fontFamily: "DM Sans, sans-serif", fontSize: 11, color: "var(--text-muted)" }}>Today</span>
+                  <span style={{ fontFamily: "DM Sans, sans-serif", fontSize: 11, color: "var(--text-muted)" }}>{dailyFunding?.[0]?.date ?? "—"}</span>
+                  <span style={{ fontFamily: "DM Sans, sans-serif", fontSize: 11, color: "var(--text-muted)" }}>{dailyFunding?.at(-1)?.date ?? "—"}</span>
                 </div>
               </div>
 

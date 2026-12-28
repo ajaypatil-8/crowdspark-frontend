@@ -28,6 +28,8 @@ import {
   Wallet,
   type LucideIcon,
 } from "lucide-react";
+import { useProfile } from "@/contexts/ProfileContext";
+import { creatorDestination, loginHref, CREATOR_ENTRY } from "@/lib/creator-navigation";
 import { useTheme } from "@/contexts/ThemeContext";
 
 gsap.registerPlugin(ScrollTrigger);
@@ -297,6 +299,8 @@ function HeroConstellation() {
 
 export default function HowItWorksPage() {
   const { isDark } = useTheme();
+  const { user, loading: profileLoading } = useProfile();
+  const creatorHref = profileLoading ? CREATOR_ENTRY : user ? creatorDestination(user) : loginHref(CREATOR_ENTRY);
   const [activeFlow, setActiveFlow] = useState<FlowKey>("creator");
   const scopeRef = useRef<HTMLDivElement | null>(null);
   const currentSteps = activeFlow === "creator" ? CREATOR_STEPS : BACKER_STEPS;
@@ -378,9 +382,9 @@ export default function HowItWorksPage() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.24 }}
           >
-            <Link href="/dashboard/become-creator" className="hiw-primary-btn">
+            <Link href={creatorHref} className="hiw-primary-btn">
               <Rocket size={18} />
-              Start a campaign
+              {creatorHref === "/dashboard/my-campaigns" ? "Manage campaigns" : "Start a campaign"}
               <ArrowRight size={18} />
             </Link>
             <Link href="/explore" className="hiw-secondary-btn">
@@ -589,9 +593,9 @@ export default function HowItWorksPage() {
             journey a place to begin.
           </p>
           <div className="hiw-cta-actions">
-            <Link href="/dashboard/become-creator" className="hiw-primary-btn">
+            <Link href={creatorHref} className="hiw-primary-btn">
               <Rocket size={18} />
-              Start a campaign
+              {creatorHref === "/dashboard/my-campaigns" ? "Manage campaigns" : "Start a campaign"}
               <ArrowRight size={18} />
             </Link>
             <Link href="/explore" className="hiw-secondary-btn hiw-secondary-dark">

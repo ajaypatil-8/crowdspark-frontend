@@ -48,13 +48,39 @@ export const tokenStorage = {
   },
 };
 
+let refreshInFlight: Promise<boolean> | null = null;
+export function refreshSession(): Promise<boolean> {
+  if (refreshInFlight) return refreshInFlight;
+  const rt = tokenStorage.getRefresh();
+  if (!rt) return Promise.resolve(false);
+  const rotate = async (): Promise<boolean> => {
+    // Another tab may have rotated the token while we waited for the lock. Sending
+    // the old one again looks like token theft to the server and signs every tab out.
+    const current = tokenStorage.getRefresh();
+    if (current !== rt) return current !== null;
+    try {
+      const res = await fetch(`${BASE_URL}/auth/refresh?refreshToken=${encodeURIComponent(rt)}`, { method: "POST", headers: { Accept: "application/json" } });
+      if (!res.ok) return false;
+      const body = await res.json();
+      const d: LoginResponse = body && "data" in body && "success" in body ? body.data : body;
+      if (!d?.accessToken || !d?.refreshToken || tokenStorage.getRefresh() !== rt) return false;
+      tokenStorage.set(d.accessToken, d.refreshToken);
+      return true;
+    } catch { return false; }
+  };
+  const locks = typeof navigator === "undefined" ? undefined : navigator.locks;
+  const run: Promise<boolean> = locks ? locks.request("cs-token-refresh", rotate) : rotate();
+  refreshInFlight = run.catch(() => false).finally(() => { refreshInFlight = null; });
+  return refreshInFlight;
+}
+
 async function request<T>(
   path: string,
   options: RequestInit = {},
   isRetry = false
 ): Promise<T> {
   const token = tokenStorage.getAccess();
-  const headers: Record<string, string> = {};
+  const headers: Record<string, string> = { Accept: "application/json, text/plain" };
 
   if (!(options.body instanceof FormData)) {
     headers["Content-Type"] = "application/json";
@@ -63,26 +89,19 @@ async function request<T>(
 
   const res = await fetch(`${BASE_URL}${path}`, {
     ...options,
-    headers: { ...(options.headers as Record<string, string>), ...headers },
+    headers: { ...headers, ...(options.headers as Record<string, string>) },
   });
 
   if (res.status === 401 && !isRetry) {
-    const rt = tokenStorage.getRefresh();
-    if (rt) {
-      try {
-        const rr = await fetch(
-          `${BASE_URL}/auth/refresh?refreshToken=${encodeURIComponent(rt)}`,
-          { method: "POST" }
-        );
-        if (rr.ok) {
-          const body = await rr.json();
-          const d: LoginResponse = (body && "data" in body && "success" in body) ? body.data : body;
-          tokenStorage.set(d.accessToken, d.refreshToken);
-          return request<T>(path, options, true);
-        }
-      } catch { /* fall through */ }
+    // A late 401 may belong to a request sent with a token already refreshed.
+    const current = tokenStorage.getAccess();
+    if (token && current && current !== token) return request<T>(path, options, true);
+    if (token && await refreshSession()) return request<T>(path, options, true);
+    if (!token) {
+      const error = await res.json().catch(() => ({}));
+      throw new Error(error.message || "Authentication required");
     }
-    tokenStorage.clear();
+    if (tokenStorage.getAccess() === token) tokenStorage.clear();
     throw new Error("Session expired");
   }
 
@@ -95,10 +114,16 @@ async function request<T>(
   }
 
   if (res.status === 204) return undefined as T;
-  const body = await res.json();
+  const raw = await res.text();
+  if (!raw) return undefined as T;
+  let body: unknown;
+  try { body = JSON.parse(raw); } catch {
+    if (res.headers.get("content-type")?.includes("text/plain")) return raw as T;
+    throw new Error("Unexpected server response; expected JSON");
+  }
   return (body !== null && typeof body === "object" && "data" in body && "success" in body)
-    ? body.data
-    : body;
+    ? (body as { data: T }).data
+    : body as T;
 }
 
 export type Role = "ADMIN" | "BACKER" | "CREATOR";
@@ -308,11 +333,12 @@ export const authApi = {
 
 export const creatorApi = {
   sendOtp: () =>
-    request<string>("/api/v1/creator/send-otp", { method: "POST" }),
+    request<string>("/api/v1/creator/send-otp", { method: "POST", headers: { Accept: "text/plain" } }),
 
   verifyOtp: (otp: string) =>
     request<string>("/api/v1/creator/verify-otp", {
       method: "POST",
+      headers: { Accept: "text/plain" },
       body: JSON.stringify({ otp }),
     }),
 
@@ -427,6 +453,7 @@ export const projectApi = {
   getById: (id: number) => request<ProjectFeedResponse>(`/api/v1/projects/${id}`),
 
   myProjects: () => request<CreatorProjectResponse[]>("/api/v1/projects/creator/projects"),
+  myProjectDetails: (id: number) => request<ProjectFullDetailsResponse & { status: string; rejectionReason?: string | null }>(`/api/v1/projects/creator/projects/${id}`),
 
   create: (body: CreateProjectRequest) =>
     request<{ id: number }>("/api/v1/projects/create", {
@@ -546,6 +573,8 @@ export const exploreApi = {
     if (params.categoryId !== undefined) q.set("categoryId", String(params.categoryId));
     if (params.keyword)                  q.set("keyword", params.keyword);
     if (params.sort)                     q.set("sort", params.sort);
+    if (params.minGoal !== undefined) q.set("minGoal", String(params.minGoal));
+    if (params.maxGoal !== undefined) q.set("maxGoal", String(params.maxGoal));
     q.set("page", String(params.page ?? 0));
     q.set("size", String(params.size ?? 12));
     return request<Page<ProjectFeedResponse>>(`/api/v1/projects/explore?${q.toString()}`);
@@ -580,7 +609,7 @@ export interface BackedProjectResponse {
   backedAt: string;
   // FIX #10: backend already returns this — needed so we only offer a
   // receipt download for donations that actually succeeded.
-  paymentStatus?: "PENDING" | "SUCCESS" | "FAILED";
+  paymentStatus?: "PENDING" | "SUCCESS" | "FAILED" | "REFUNDED";
 }
 
 export interface BackerStatsResponse {

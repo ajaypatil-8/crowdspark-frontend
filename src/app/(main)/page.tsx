@@ -5,17 +5,17 @@ import Link from "next/link";
 import { motion } from "framer-motion";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { isLoggedIn, projectApi, followApi, type ProjectFeedResponse } from "@/lib/api";
+import { isLoggedIn, projectApi, followApi, categoryApi, type Category, type ProjectFeedResponse } from "@/lib/api";
 
 gsap.registerPlugin(ScrollTrigger);
 
 // ─── STATIC DATA ──────────────────────────────────────────────────────────────
 
 const STATS = [
-  { num: "1,240", label: "Campaigns funded",  suffix: "",  desc: "and counting" },
-  { num: "2.3",   label: "Crore raised",      suffix: "Cr₹", desc: "across all campaigns" },
-  { num: "18,400",label: "Active backers",    suffix: "",  desc: "across India" },
-  { num: "78",    label: "Success rate",      suffix: "%", desc: "campaigns hit goal" },
+  { num: "1,240", label: "Example: campaigns funded",  suffix: "",  desc: "and counting" },
+  { num: "2.3",   label: "Example: crore raised",      suffix: "Cr₹", desc: "across all campaigns" },
+  { num: "18,400",label: "Example: active backers",    suffix: "",  desc: "across India" },
+  { num: "78",    label: "Example: success rate",      suffix: "%", desc: "campaigns hit goal" },
 ];
 
 const FEATURES = [
@@ -407,6 +407,7 @@ export default function HomePage() {
   const [activeTesti, setActiveTesti] = useState(0);
   const [campaigns,   setCampaigns]   = useState<ProjectFeedResponse[]>([]);
   const [loading,     setLoading]     = useState(true);
+  const [liveCategories, setLiveCategories] = useState<Category[] | null>(null);
   const [loggedIn,    setLoggedIn]    = useState(false);
   const [heroSeed,    setHeroSeed]    = useState(1);
 
@@ -415,6 +416,9 @@ export default function HomePage() {
       .then(d => { setCampaigns(d || []); setLoading(false); })
       .catch(() => setLoading(false));
   }, []);
+
+  useEffect(() => { let active = true; categoryApi.getAll().then(items => { if (active) setLiveCategories(items ?? []); }).catch(() => {}); return () => { active = false; }; }, []);
+  const homeCategories = liveCategories === null ? CATEGORIES.map(c => ({...c, href: `/explore?q=${encodeURIComponent(c.label)}`})) : liveCategories.slice(0,8).map((c,i) => { const match=CATEGORIES.find(meta=>meta.label.toLowerCase()===c.name.toLowerCase()); return { label:c.name, icon:match?.icon ?? "✦", clr:match?.clr ?? getAccent(i), href:`/explore?category=${c.id}` }; });
 
   // ── CHANGE 3: fetch followed-creator feed once loggedIn is confirmed ──
   useEffect(() => {
@@ -516,10 +520,11 @@ export default function HomePage() {
     featured[1] ?? staticToProject(STATIC_PROJECTS[1], 1),
     featured[2] ?? staticToProject(STATIC_PROJECTS[2], 2),
   ];
-  const trending      = campaigns.slice(3, 9);
+  const trending      = [...campaigns].sort((a,b)=>b.currentAmount-a.currentAmount).slice(0,6);
 
   return (
     <div className="lp-root">
+      <style>{`.lp-root .lp-sub { line-height: 1.7; text-wrap: pretty; } .lp-root .lp-h1 { text-wrap: balance; }`}</style>
       {/* Ambient background — position:absolute (NOT fixed) to avoid scroll repaint */}
       <div className="page-gradient" aria-hidden />
       <div className="dot-grid" aria-hidden />
@@ -531,7 +536,7 @@ export default function HomePage() {
         <div className="lp-hero-content" ref={heroTextRef}>
           <div className="lp-badge hero-enter">
             <span className="lp-badge-pill"><span className="lp-badge-dot" />Live now</span>
-            <span className="lp-badge-text">1,240+ campaigns funded</span>
+            <span className="lp-badge-text">Discover ideas worth backing</span>
           </div>
 
           {/* Headline */}
@@ -563,7 +568,7 @@ export default function HomePage() {
             <div className="lp-avatars" aria-hidden>
               {AVATAR_COLORS.map((c, i) => <div key={i} className="lp-avatar" style={{ background: c, zIndex: 5 - i }} />)}
             </div>
-            <p className="lp-proof-text"><strong>18,400+</strong> backers already here</p>
+            <p className="lp-proof-text">Find campaigns and support their creators</p>
           </div>
 
           {/* Trust badges */}
@@ -586,7 +591,7 @@ export default function HomePage() {
               <span className="lp-window-dot" />
               <span className="lp-window-dot lp-window-dot-amber" />
               <span className="lp-window-dot lp-window-dot-green" />
-              <strong>Campaigns live now</strong>
+              <strong>{featured.some(p=>p.id===0)?"Campaign showcase · includes demo examples":"Campaign showcase"}</strong>
             </div>
 
             <div className="lp-showcase">
@@ -609,18 +614,18 @@ export default function HomePage() {
                 <span className="lp-live-dot" />
                 <span>{campaigns.length > 0 ? `${campaigns.length} live campaigns` : "Fresh campaigns"}</span>
                 <span style={{ color: "var(--border)", margin: "0 4px" }}>·</span>
-                <span style={{ color: "#34d399", fontWeight: 700 }}>{campaigns.filter(c => c.fundedPercentage >= 90).length || 3} near goal</span>
+                <span style={{ color: "#34d399", fontWeight: 700 }}>{campaigns.filter(c => c.fundedPercentage >= 90).length} near goal</span>
               </div>
             </div>
           </div>
 
           <div className="showcase-enter lp-float-card lp-float-card-a">
-            <span>Backers joining</span>
-            <strong>+286 today</strong>
+            <span>Campaign discovery</span>
+            <strong>Find your spark</strong>
           </div>
           <div className="showcase-enter lp-float-card lp-float-card-b">
             <span>Momentum</span>
-            <strong>Live funding pulse</strong>
+            <strong>Explore real campaigns</strong>
           </div>
         </div>
 
@@ -633,9 +638,9 @@ export default function HomePage() {
       <section className="lp-proof-band" aria-label="Why back on CrowdSpark">
         <div className="lp-section-inner lp-proof-band-inner">
           {[
-            { k: "Avg funding speed", v: "21 days", d: "from launch to goal for top campaigns" },
-            { k: "Backer repeat rate", v: "64%", d: "support more than one campaign" },
-            { k: "Creator success support", v: "24x7", d: "live creator guidance and moderation" },
+            { k: "Avg funding speed", v: "21 days", d: "Illustrative launch-to-goal time" },
+            { k: "Backer repeat rate", v: "64%", d: "Illustrative repeat support rate" },
+            { k: "Creator success support", v: "24x7", d: "Example support target" },
           ].map((item, i) => (
             <motion.div key={item.k} initial={{ opacity: 0, y: 18 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.45, delay: i * 0.08 }} className="lp-proof-item">
               <p className="lp-proof-k">{item.k}</p>
@@ -668,11 +673,11 @@ export default function HomePage() {
             <h2 className="lp-h2">Find what moves you</h2>
           </div>
           <div className="lp-cat-grid">
-            {CATEGORIES.map((c, i) => (
-              <Link key={i} href={`/explore?category=${encodeURIComponent(c.label)}`} className="cat-pill lp-cat-pill" style={{ "--cat-clr": c.clr } as React.CSSProperties}>
+            {homeCategories.map((c, i) => (
+              <Link key={i} href={c.href} className="cat-pill lp-cat-pill" style={{ "--cat-clr": c.clr } as React.CSSProperties}>
                 <span className="lp-cat-icon">{c.icon}</span>
                 <span className="lp-cat-name">{c.label}</span>
-                <span className="lp-cat-count">{c.count}</span>
+                <span className="lp-cat-count" aria-hidden="true">↗</span>
                 <div className="lp-cat-accent-line" />
               </Link>
             ))}
@@ -699,7 +704,7 @@ export default function HomePage() {
             ) : trending.length > 0 ? (
               trending.map((p, i) => <TrendCard key={`trend-${p.id}`} p={p} idx={i + 3} />)
             ) : (
-              STATIC_PROJECTS.map((s, i) => <TrendCard key={`static-${i}`} idx={i} accent={s.clr} />)
+              <p style={{color:"var(--text-sub)",gridColumn:"1 / -1"}}>No live campaigns to display. Explore the current campaign catalog.</p>
             )}
           </div>
         </div>
@@ -763,10 +768,10 @@ export default function HomePage() {
           <div className="lp-testi-left">
             <div className="sec-label lp-sec-label">
               <p className="lp-overline">Creator stories</p>
-              <h2 className="lp-h2">Real results,<br />real people</h2>
+              <h2 className="lp-h2">Ideas in action,<br />example stories</h2>
             </div>
             <p style={{ fontFamily: "DM Sans,sans-serif", fontSize: 14, color: "var(--text-muted)", lineHeight: 1.75, maxWidth: 300, marginBottom: 28 }}>
-              Over 1,200 creators have launched on CrowdSpark. Here is what a few of them have to say.
+              Illustrative creator stories for the demo. These are not verified customer testimonials.
             </p>
             <div style={{ display: "flex", gap: 8 }}>
               {TESTIMONIALS.map((_, i) => (

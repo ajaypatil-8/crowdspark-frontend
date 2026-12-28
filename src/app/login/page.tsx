@@ -2,6 +2,7 @@
 import { useState, useEffect, useRef, useCallback, FormEvent } from "react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
+import { afterLogin, rememberOAuthDestination } from "@/lib/creator-navigation";
 import { authApi, API_BASE_URL as OAUTH_BASE } from "@/lib/api";
 import { useTheme } from "@/contexts/ThemeContext";
 import ThemeToggle from "@/components/ThemeToggle";
@@ -252,7 +253,7 @@ const [pendingToken,    setPendingToken]    = useState("");
         return;
       }
       // Normal login — tokens already stored by authApi.login
-      window.location.href = "/dashboard";
+      window.location.href = afterLogin();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Login failed. Check your credentials.");
     } finally { setLoading(false); }
@@ -404,7 +405,7 @@ const [pendingToken,    setPendingToken]    = useState("");
             {label:"Google",icon:<GoogleIcon/>,href:`${OAUTH_BASE}/oauth2/authorization/google`},
             {label:"GitHub",icon:<GithubIcon/>,href:`${OAUTH_BASE}/oauth2/authorization/github`},
           ].map(({label,icon,href})=>(
-            <motion.a key={label} href={href}
+            <motion.a key={label} href={href} onClick={rememberOAuthDestination}
               whileHover={{y:-2,borderColor:"rgba(255,136,0,0.42)",boxShadow:"0 8px 28px rgba(0,0,0,0.16)"}} whileTap={{scale:0.97}}
               style={{flex:1,display:"flex",alignItems:"center",justifyContent:"center",gap:9,
                 paddingTop:12,paddingBottom:12,paddingLeft:16,paddingRight:16,
@@ -430,7 +431,7 @@ const [pendingToken,    setPendingToken]    = useState("");
         <TotpVerifyModal
           pendingToken={pendingToken}
           isDark={isDark}
-          onSuccess={() => { window.location.href = "/dashboard"; }}
+          onSuccess={() => { window.location.href = afterLogin(); }}
           onCancel={() => { setTotpPending(false); setPendingToken(""); }}
         />
       )}

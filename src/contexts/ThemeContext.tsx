@@ -23,8 +23,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const timer = window.setTimeout(() => {
       try {
-        const saved = localStorage.getItem("cs_theme") as Theme | null;
-        const preferred = saved || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+        const saved = localStorage.getItem("cs_theme") ?? localStorage.getItem("cs-theme");
+        const preferred: Theme = saved === "light" ? "light" : "dark";
         setTheme(preferred);
         document.documentElement.setAttribute("data-theme", preferred);
       } catch {

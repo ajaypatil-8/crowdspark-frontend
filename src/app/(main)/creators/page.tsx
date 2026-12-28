@@ -4,6 +4,8 @@ import Link from "next/link";
 import { motion } from "framer-motion";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { useProfile } from "@/contexts/ProfileContext";
+import { creatorDestination, loginHref, CREATOR_ENTRY } from "@/lib/creator-navigation";
 import { useTheme } from "@/contexts/ThemeContext";
 
 gsap.registerPlugin(ScrollTrigger);
@@ -87,7 +89,7 @@ function CreatorCard({
               {[{ val: c.campaigns, label: "Campaigns" }, { val: c.raised, label: "Raised" }, { val: c.backers.toLocaleString("en-IN"), label: "Backers" }].map((s, i, arr) => (
                 <div key={s.label} style={{ flex: 1, paddingTop: 8, paddingBottom: 8, textAlign: "center", borderRight: i < arr.length - 1 ? `1px solid ${bdr}` : "none", background: isDark ? "rgba(255,255,255,0.02)" : "rgba(0,0,0,0.015)" }}>
                   <p style={{ fontFamily: "Syne, sans-serif", fontWeight: 800, fontSize: 14, color: c.avatar, margin: 0, letterSpacing: "-0.02em" }}>{s.val}</p>
-                  <p style={{ fontFamily: "DM Sans, sans-serif", fontSize: 10, color: muted, margin: 0 }}>{s.label}</p>
+                  <p style={{ fontFamily: "DM Sans, sans-serif", fontSize: 10, color: muted, margin: 0 }}>Example: {s.label}</p>
                 </div>
               ))}
             </div>
@@ -125,6 +127,8 @@ function CreatorCard({
 // ── Page ──────────────────────────────────────────────────────────────────────
 export default function CreatorsPage() {
   const { isDark } = useTheme();
+  const { user, loading: profileLoading } = useProfile();
+  const creatorHref = profileLoading ? CREATOR_ENTRY : user ? creatorDestination(user) : loginHref(CREATOR_ENTRY);
   const heroRef    = useRef<HTMLDivElement>(null);
   const stepsRef   = useRef<HTMLDivElement>(null);
   const statsRef   = useRef<HTMLDivElement>(null);
@@ -200,20 +204,20 @@ export default function CreatorsPage() {
         <div style={{ maxWidth: 800, margin: "0 auto" }}>
           <div className="cr-hero-item" style={{ opacity: 0, display: "inline-flex", alignItems: "center", gap: 8, paddingTop: 5, paddingBottom: 5, paddingLeft: 6, paddingRight: 14, borderRadius: 999, background: "rgba(255,107,0,0.1)", border: "1px solid rgba(255,107,0,0.2)", marginBottom: 28 }}>
             <span style={{ width: 20, height: 20, borderRadius: "50%", background: "linear-gradient(135deg,#ff5500,#ffcc00)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 10 }}>⚡</span>
-            <span style={{ fontFamily: "DM Sans, sans-serif", fontSize: 12.5, fontWeight: 600, color: "#ff8800" }}>Join 5,000+ active creators</span>
+            <span style={{ fontFamily: "DM Sans, sans-serif", fontSize: 12.5, fontWeight: 600, color: "#ff8800" }}>Discover the creator community</span>
           </div>
           <h1 className="cr-hero-item" style={{ opacity: 0, fontFamily: "Syne, sans-serif", fontWeight: 900, fontSize: "clamp(38px,6vw,72px)", lineHeight: 1.04, letterSpacing: "-0.035em", color: txt, margin: "0 0 22px" }}>
-            Real creators.
+            Creative people.
             <br />
-            <span style={{ background: "linear-gradient(135deg,#ff6b00,#ffcc00)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>Real results.</span>
+            <span style={{ background: "linear-gradient(135deg,#ff6b00,#ffcc00)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>Bold ideas.</span>
           </h1>
           <p className="cr-hero-item" style={{ opacity: 0, fontFamily: "DM Sans, sans-serif", fontSize: "clamp(15px,2vw,18px)", color: muted, lineHeight: 1.8, maxWidth: 540, margin: "0 auto 44px" }}>
             From solo makers to growing startups — meet the people who turned their ideas into fully-funded realities on CrowdSpark.
           </p>
           <div className="cr-hero-item" style={{ opacity: 0, display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap" }}>
-            <Link href="/register" style={{ display: "inline-flex", alignItems: "center", gap: 8, paddingTop: 13, paddingBottom: 13, paddingLeft: 28, paddingRight: 28, borderRadius: 12, background: "linear-gradient(135deg,#ff6b00,#ffcc00)", color: "#fff", fontFamily: "Syne, sans-serif", fontWeight: 700, fontSize: 14.5, textDecoration: "none", boxShadow: "0 4px 24px rgba(255,100,0,0.35)", position: "relative", overflow: "hidden" }}>
+            <Link href={creatorHref} style={{ display: "inline-flex", alignItems: "center", gap: 8, paddingTop: 13, paddingBottom: 13, paddingLeft: 28, paddingRight: 28, borderRadius: 12, background: "linear-gradient(135deg,#ff6b00,#ffcc00)", color: "#fff", fontFamily: "Syne, sans-serif", fontWeight: 700, fontSize: 14.5, textDecoration: "none", boxShadow: "0 4px 24px rgba(255,100,0,0.35)", position: "relative", overflow: "hidden" }}>
               <span style={{ position: "absolute", inset: 0, background: "linear-gradient(105deg,transparent 30%,rgba(255,255,255,0.22) 50%,transparent 70%)", animation: "crShimmer 2.4s ease-in-out infinite" }}/>
-              <span style={{ position: "relative" }}>Become a Creator →</span>
+              <span style={{ position: "relative" }}>{creatorHref === "/dashboard/my-campaigns" ? "Manage campaigns" : "Become a Creator"} →</span>
             </Link>
             <Link href="/how-it-works" style={{ display: "inline-flex", alignItems: "center", gap: 7, paddingTop: 13, paddingBottom: 13, paddingLeft: 24, paddingRight: 24, borderRadius: 12, background: "none", border: `1px solid ${bdr}`, color: muted, fontFamily: "DM Sans, sans-serif", fontWeight: 600, fontSize: 14.5, textDecoration: "none" }}>
               How it works
@@ -242,7 +246,7 @@ export default function CreatorsPage() {
             <h2 style={{ fontFamily: "Syne, sans-serif", fontWeight: 900, fontSize: "clamp(26px,4vw,48px)", color: txt, letterSpacing: "-0.025em", margin: "0 0 10px", lineHeight: 1.1 }}>
               Meet the makers
             </h2>
-            <p style={{ fontFamily: "DM Sans, sans-serif", fontSize: 15, color: muted, margin: 0 }}>Hover a card to read their story.</p>
+            <p style={{ fontFamily: "DM Sans, sans-serif", fontSize: 15, color: muted, margin: 0 }}>Illustrative creator profiles for the demo. Hover a card to read an example story.</p>
           </div>
 
           <div className="cr-cards-grid" style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 22 }}>
@@ -297,12 +301,12 @@ export default function CreatorsPage() {
             <br /><span style={{ color: isDark ? "#00d4b8" : "#009e8c" }}>a real shot.</span>
           </h2>
           <p style={{ fontFamily: "DM Sans, sans-serif", fontSize: 15, color: muted, lineHeight: 1.75, maxWidth: 440, margin: "0 auto 36px", position: "relative" }}>
-            Join thousands of creators who have already launched, funded, and shipped their ideas on CrowdSpark.
+            Join the creator community and share your next ambitious idea.
           </p>
           <div style={{ display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap", position: "relative" }}>
-            <Link href="/register" style={{ display: "inline-flex", alignItems: "center", gap: 8, paddingTop: 13, paddingBottom: 13, paddingLeft: 28, paddingRight: 28, borderRadius: 12, background: "linear-gradient(135deg,#ff6b00,#ffcc00)", color: "#fff", fontFamily: "Syne, sans-serif", fontWeight: 700, fontSize: 14.5, textDecoration: "none", boxShadow: "0 4px 24px rgba(255,100,0,0.35)", position: "relative", overflow: "hidden" }}>
+            <Link href={creatorHref} style={{ display: "inline-flex", alignItems: "center", gap: 8, paddingTop: 13, paddingBottom: 13, paddingLeft: 28, paddingRight: 28, borderRadius: 12, background: "linear-gradient(135deg,#ff6b00,#ffcc00)", color: "#fff", fontFamily: "Syne, sans-serif", fontWeight: 700, fontSize: 14.5, textDecoration: "none", boxShadow: "0 4px 24px rgba(255,100,0,0.35)", position: "relative", overflow: "hidden" }}>
               <span style={{ position: "absolute", inset: 0, background: "linear-gradient(105deg,transparent 30%,rgba(255,255,255,0.22) 50%,transparent 70%)", animation: "crShimmer 2.4s ease-in-out infinite" }}/>
-              <span style={{ position: "relative" }}>Start for free →</span>
+              <span style={{ position: "relative" }}>{creatorHref === "/dashboard/my-campaigns" ? "Open workspace" : "Start for free"} →</span>
             </Link>
             <Link href="/pricing" style={{ display: "inline-flex", alignItems: "center", gap: 7, paddingTop: 13, paddingBottom: 13, paddingLeft: 24, paddingRight: 24, borderRadius: 12, background: "none", border: `1px solid ${bdr}`, color: muted, fontFamily: "DM Sans, sans-serif", fontWeight: 600, fontSize: 14.5, textDecoration: "none" }}>
               View pricing

@@ -496,9 +496,8 @@ export default function ProjectDetailPage() {
                       About this campaign
                     </h2>
                     <div
-                      style={{ fontFamily: "DM Sans, sans-serif", fontSize: 15.5, color: txt, lineHeight: 1.92, opacity: 0.88 }}
-                      dangerouslySetInnerHTML={{ __html: (project.fullDescription ?? "").replace(/\n/g, "<br/>") }}
-                    />
+                      style={{ fontFamily: "DM Sans, sans-serif", fontSize: 15.5, color: txt, lineHeight: 1.92, opacity: 0.88, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}
+                    >{project.fullDescription ?? ""}</div>
                     {(project.storyImages ?? []).length > 0 && (
                       <div style={{ marginTop: 32, display: "flex", flexDirection: "column", gap: 20 }}>
                         {project.storyImages.map((img, i) => (

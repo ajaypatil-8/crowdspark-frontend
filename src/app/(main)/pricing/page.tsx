@@ -4,6 +4,8 @@ import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { useProfile } from "@/contexts/ProfileContext";
+import { creatorDestination, loginHref, CREATOR_ENTRY } from "@/lib/creator-navigation";
 import { useTheme } from "@/contexts/ThemeContext";
 
 gsap.registerPlugin(ScrollTrigger);
@@ -42,7 +44,7 @@ const PLANS = [
     desc:  "For serious creators who want faster growth and deeper insights.",
     color: "#ff8800",
     gradient: "linear-gradient(135deg,rgba(255,136,0,0.18),rgba(255,200,0,0.08))",
-    cta:   "Choose Pro",
+    cta:   "Review Pro",
     href:  "/register",
     features: [
       { text: "Everything in Basic Creator",      yes: true  },
@@ -65,7 +67,7 @@ const PLANS = [
     desc:  "For high-growth teams running multiple large campaigns.",
     color: "#a78bfa",
     gradient: "linear-gradient(135deg,rgba(167,139,250,0.18),rgba(167,139,250,0.06))",
-    cta:   "Go Advanced",
+    cta:   "Review Advanced",
     href:  "/register",
     features: [
       { text: "Everything in Pro Creator",        yes: true  },
@@ -94,14 +96,20 @@ const COMPARE_ROWS = [
 
 const PRICING_FAQS = [
   { q: "Is the Backer plan really free?", a: "Yes, permanently. Backing projects is free — you only pay what you pledge. There are no hidden fees for backers." },
-  { q: "What's the platform fee on funded campaigns?", a: "Creator plan: 5% + 2% payment processing. Pro Creator: 3% + 1.5% payment processing. Fees are only charged on successfully funded campaigns." },
-  { q: "Can I switch plans?", a: "Yes, you can upgrade or downgrade at any time. When upgrading, you're prorated for the remaining billing period. Downgrading takes effect at the next billing cycle." },
-  { q: "Is there a free trial for paid plans?", a: "Yes! Creator and Pro Creator plans include a 14-day free trial, no credit card required. You can run a live campaign during the trial period." },
+  { q: "What's the platform fee on funded campaigns?", a: "The comparison table shows proposed plan pricing. Actual payment and platform fees will be confirmed before paid subscriptions launch." },
+  { q: "Can I switch plans?", a: "Paid subscription billing is not available yet. Plan switching and proration will be available only after billing is implemented." },
+  { q: "Is there a free trial for paid plans?", a: "Paid plans are previews. Trial availability and terms will be confirmed when subscription billing launches." },
   { q: "Do I get refunded if my campaign fails?", a: "If your campaign doesn't reach its goal, backers are fully refunded and you pay zero platform fees. We only earn when you earn." },
 ];
 
 export default function PricingPage() {
   const { isDark } = useTheme();
+  const { user, loading: profileLoading } = useProfile();
+  const creatorHref = profileLoading ? CREATOR_ENTRY : user ? creatorDestination(user) : loginHref(CREATOR_ENTRY);
+  const planHref = (id: string, yearly: boolean) => {
+    const next = `/dashboard/plan?plan=${encodeURIComponent(id)}&billing=${yearly ? "annual" : "monthly"}`;
+    return profileLoading || user ? next : loginHref(next);
+  };
   const [annual, setAnnual]   = useState(false);
   const [openFaq, setOpenFaq] = useState<number | null>(null);
   const heroRef  = useRef<HTMLDivElement>(null);
@@ -177,14 +185,14 @@ export default function PricingPage() {
           </h1>
 
           <p className="pr-hero-item" style={{ opacity: 0, fontFamily: "DM Sans, sans-serif", fontSize: "clamp(15px,2vw,18px)", color: muted, lineHeight: 1.8, maxWidth: 480, margin: "0 auto 40px" }}>
-                No upfront costs. No platform fee if your campaign doesn&apos;t fund. We only win when you win.
+                Explore our free creator access and preview future paid plans.
           </p>
 
           {/* Billing toggle */}
           <div className="pr-hero-item" style={{ opacity: 0, display: "inline-flex", alignItems: "center", gap: 14, paddingTop: 10, paddingBottom: 10, paddingLeft: 16, paddingRight: 16, borderRadius: 14, background: isDark ? "rgba(255,255,255,0.05)" : "rgba(0,0,0,0.045)", border: `1px solid ${bdr}` }}>
             <span style={{ fontFamily: "DM Sans, sans-serif", fontSize: 13.5, fontWeight: 600, color: !annual ? txt : muted, transition: "color 0.2s" }}>Monthly</span>
             <button
-              onClick={() => setAnnual(v => !v)}
+              aria-label="Annual billing" aria-pressed={annual} onClick={() => setAnnual(v => !v)}
               style={{ position: "relative", width: 48, height: 26, borderRadius: 999, background: annual ? "linear-gradient(135deg,#ff6b00,#ffcc00)" : (isDark ? "rgba(255,255,255,0.12)" : "rgba(0,0,0,0.12)"), border: "none", cursor: "pointer", transition: "background 0.25s", flexShrink: 0 }}
             >
               <motion.div animate={{ x: annual ? 24 : 2 }} transition={{ type: "spring", stiffness: 500, damping: 30 }}
@@ -210,7 +218,7 @@ export default function PricingPage() {
         <div style={{ maxWidth: 1100, margin: "0 auto", display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 20, alignItems: "stretch" }} className="pr-cards-grid">
           {PLANS.map((plan, pi) => {
             const price = annual ? plan.priceY : plan.priceM;
-            const isPopular = plan.id === "creator";
+            const isPopular = plan.id === "pro-creator";
             return (
               <div key={plan.id} className="pr-card"
                 style={{
@@ -277,7 +285,7 @@ export default function PricingPage() {
                     ))}
                   </ul>
 
-                  <Link href={plan.href}
+                  <Link href={planHref(plan.id, annual)}
                     style={{
                       display: "block", textAlign: "center",
                       paddingTop: 13, paddingBottom: 13,
@@ -303,7 +311,7 @@ export default function PricingPage() {
         </div>
 
         <p style={{ textAlign: "center", fontFamily: "DM Sans, sans-serif", fontSize: 13, color: muted, marginTop: 28, position: "relative", zIndex: 1 }}>
-          All plans include 14-day free trial · No credit card required · Cancel anytime
+          Paid plans are previews · Subscription checkout is not yet available
         </p>
       </section>
 
@@ -374,7 +382,7 @@ export default function PricingPage() {
             <br /><span style={{ background: "linear-gradient(135deg,#ff6b00,#ffcc00)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>Scale when ready.</span>
           </h2>
           <p style={{ fontFamily: "DM Sans, sans-serif", fontSize: 15, color: muted, lineHeight: 1.75, marginBottom: 36 }}>No credit card. No lock-in. Full access to Creator features for 14 days.</p>
-          <Link href="/register" style={{ display: "inline-flex", alignItems: "center", gap: 8, paddingTop: 14, paddingBottom: 14, paddingLeft: 32, paddingRight: 32, borderRadius: 14, background: "linear-gradient(135deg,#ff6b00,#ffcc00)", color: "#fff", fontFamily: "Syne, sans-serif", fontWeight: 700, fontSize: 15, textDecoration: "none", boxShadow: "0 6px 28px rgba(255,100,0,0.38)", position: "relative", overflow: "hidden" }}>
+          <Link href={creatorHref} style={{ display: "inline-flex", alignItems: "center", gap: 8, paddingTop: 14, paddingBottom: 14, paddingLeft: 32, paddingRight: 32, borderRadius: 14, background: "linear-gradient(135deg,#ff6b00,#ffcc00)", color: "#fff", fontFamily: "Syne, sans-serif", fontWeight: 700, fontSize: 15, textDecoration: "none", boxShadow: "0 6px 28px rgba(255,100,0,0.38)", position: "relative", overflow: "hidden" }}>
             <span style={{ position: "absolute", inset: 0, background: "linear-gradient(105deg,transparent 30%,rgba(255,255,255,0.22) 50%,transparent 70%)", animation: "prShimmer 2.4s ease-in-out infinite" }}/>
             <span style={{ position: "relative" }}>Create free account →</span>
           </Link>

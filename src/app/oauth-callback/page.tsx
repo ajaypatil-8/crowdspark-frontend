@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
+import { consumeOAuthDestination } from "@/lib/creator-navigation";
 import { tokenStorage } from "@/lib/api";
 import { useTheme } from "@/contexts/ThemeContext";
+import TotpVerifyModal from "@/components/TotpVerifyModal";
 
 type State = "loading" | "error";
 
@@ -95,10 +97,17 @@ export default function OAuthCallbackPage() {
   const router = useRouter();
   const [state,    setState]    = useState<State>("loading");
   const [errorMsg, setErrorMsg] = useState("");
-  // Run once on mount — reads URL params, stores tokens, then navigates.
-  // window.location.search is only available on the client so no SSR guard needed.
+  const [pendingToken, setPendingToken] = useState("");
+  const handled = useRef(false);
+
+  // Run once on mount. The server sends the result in the URL fragment so tokens
+  // never reach server logs or Referer headers; it is removed from history at once.
   useEffect(() => {
-    const params  = new URLSearchParams(window.location.search);
+    if (handled.current) return; // Strict Mode runs effects twice in development
+    handled.current = true;
+    const params  = new URLSearchParams(window.location.hash.slice(1) || window.location.search);
+    window.history.replaceState(null, "", window.location.pathname);
+    const totp    = params.get("totp");
     const access  = params.get("token");
     const refresh = params.get("refresh");
     const error   = params.get("error");
@@ -109,13 +118,18 @@ export default function OAuthCallbackPage() {
       return;
     }
 
+    if (totp) {
+      setPendingToken(totp); // account has 2FA: ask for the code before signing in
+      return;
+    }
+
     if (access && refresh) {
       // Store synchronously before navigation so ProfileContext finds them on mount
       tokenStorage.set(access, refresh);
       // Use window.location for a hard navigation so the dashboard layout
       // mounts fresh (not a client-side Next.js transition) and always picks
       // up the new tokens from localStorage.
-      window.location.replace("/dashboard");
+      window.location.replace(consumeOAuthDestination());
     } else {
       setErrorMsg("No tokens received from server. Please try again.");
       setState("error");
@@ -134,6 +148,15 @@ export default function OAuthCallbackPage() {
       position:"relative", overflow:"hidden", padding:"24px 16px",
     }}>
       <ParticleCanvas isDark={isDark}/>
+
+      {pendingToken && (
+        <TotpVerifyModal
+          pendingToken={pendingToken}
+          isDark={isDark}
+          onSuccess={() => window.location.replace(consumeOAuthDestination())}
+          onCancel={() => router.replace("/login")}
+        />
+      )}
 
       {/* Grid */}
       <svg style={{ position:"absolute", inset:0, width:"100%", height:"100%", pointerEvents:"none", opacity:isDark?0.025:0.014 }}>

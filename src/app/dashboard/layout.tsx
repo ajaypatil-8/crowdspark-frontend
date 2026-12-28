@@ -4,6 +4,7 @@ import { ReactNode, useEffect, useState, useRef } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
+import { loginHref } from "@/lib/creator-navigation";
 import { ProfileProvider, useProfile } from "@/contexts/ProfileContext";
 import { useTheme } from "@/contexts/ThemeContext";
 import ThemeToggle from "@/components/ThemeToggle";
@@ -182,14 +183,14 @@ function MobileMenu({ navItems, pathname, isDark, user, initials, isCreator, han
 function DashboardInner({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
-  const { user, loading } = useProfile();
+  const { user, loading, error, refetch } = useProfile();
   const { isDark } = useTheme();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!loading && !tokenStorage.getAccess()) router.replace("/login");
+    if (!loading && !tokenStorage.getAccess()) router.replace(loginHref(window.location.pathname + window.location.search));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loading]);
 
@@ -229,12 +230,14 @@ function DashboardInner({ children }: { children: ReactNode }) {
   const navBg  = isDark ? "rgba(10,10,10,0.9)" : "rgba(255,255,255,0.9)";
   const navBdr = isDark ? "rgba(255,255,255,0.07)" : "rgba(0,0,0,0.07)";
 
-  if (loading) return (
+  if (loading || (!user && !tokenStorage.getAccess())) return (
     <div style={{ minHeight: "100vh", background: pageBg, display: "flex", alignItems: "center", justifyContent: "center" }}>
       <motion.div animate={{ rotate: 360 }} transition={{ duration: 0.8, repeat: Infinity, ease: "linear" }}
         style={{ width: 36, height: 36, borderRadius: "50%", border: "2.5px solid rgba(255,136,0,0.15)", borderTopColor: "#ff8800" }} />
     </div>
   );
+
+  if (!user) return <div role="alert" style={{minHeight:"70vh",display:"grid",placeContent:"center",gap:16,padding:24,textAlign:"center",color:"var(--text)"}}><p>{error || "Unable to load your account."}</p><button onClick={() => void refetch()}>Retry</button><Link href={loginHref("/dashboard")}>Sign in again</Link></div>;
 
   return (
     <div style={{ minHeight: "100vh", background: pageBg }}>

@@ -1,0 +1,11 @@
+"use client";
+import { Suspense } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { ShieldCheck, ArrowLeft } from "lucide-react";
+import { useProfile } from "@/contexts/ProfileContext";
+import { creatorDestination } from "@/lib/creator-navigation";
+import { Studio, StudioHero, Panel, money } from "@/components/ui/Studio";
+const PLANS={"basic-creator":{name:"Basic Creator",monthly:0,annual:0},"pro-creator":{name:"Pro Creator",monthly:699,annual:559},"advanced-creator":{name:"Advanced Creator",monthly:1499,annual:1199}} as const;
+function PlanReview(){const params=useSearchParams();const {user,loading}=useProfile();const id=params.get("plan")??"";const selected=Object.prototype.hasOwnProperty.call(PLANS,id)?PLANS[id as keyof typeof PLANS]:null;const annual=params.get("billing")==="annual";return <Studio className="cs-review"><StudioHero eyebrow="Creator plans" title="Review your selection." description="Confirm the plan and billing preference before continuing."><Link className="cs-button cs-secondary" href="/pricing"><ArrowLeft size={16}/>Back to pricing</Link></StudioHero>{selected?<Panel title={selected.name} description={annual?"Annual pricing preview":"Monthly pricing preview"}><div className="cs-review-total">{money(annual?selected.annual:selected.monthly)} / month</div>{annual&&<p>Annual total: {money(selected.annual*12)}</p>}{id==="basic-creator"?<><p style={{color:"var(--text-sub)"}}>Continue to creator onboarding, or manage your campaigns if already verified.</p><div className="cs-actions"><Link className="cs-button" href={creatorDestination(user)}>{loading?"Continue":"Continue with free creator access"}</Link></div></>:<><div className="cs-alert"><ShieldCheck size={20}/><span>Paid subscription checkout is not available yet. No payment has been taken and no subscription has been activated. These are preview prices, not a purchase agreement.</span></div><button className="cs-button" disabled>Checkout unavailable</button></>}</Panel>:<Panel title="Choose a valid plan"><Link className="cs-button" href="/pricing">View available plans</Link></Panel>}</Studio>;}
+export default function PlanPage(){return <Suspense fallback={<Studio><div className="cs-loading">Loading plan…</div></Studio>}><PlanReview/></Suspense>;}

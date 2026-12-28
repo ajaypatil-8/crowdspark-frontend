@@ -87,7 +87,8 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{
             __html: `
               try {
-                var t = localStorage.getItem("cs-theme") || "dark";
+                var saved = localStorage.getItem("cs_theme") || localStorage.getItem("cs-theme");
+                var t = saved === "light" ? "light" : "dark";
                 document.documentElement.setAttribute("data-theme", t);
               } catch(e) {}
             `,

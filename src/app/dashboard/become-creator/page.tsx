@@ -3,51 +3,9 @@ import { useState, useRef, useCallback, useEffect, useMemo, type CSSProperties }
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import gsap from "gsap";
-import { creatorApi, API_BASE_URL as BASE, type KycSubmitRequest, type UserResponse } from "@/lib/api";
+import { creatorApi, refreshSession, type KycSubmitRequest, type UserResponse } from "@/lib/api";
 import { useProfile } from "@/contexts/ProfileContext";
 import { useTheme } from "@/contexts/ThemeContext";
-
-// ─────────────────────────────────────────────────────────────────────────────
-// ROOT FIX: safeRefreshToken & textPost bypass request<T>() entirely.
-// request<T>() has a side-effect: window.location.href="/login" on 401 fires
-// BEFORE the surrounding try/catch, causing the redirect to login bug.
-// ─────────────────────────────────────────────────────────────────────────────
-
-async function safeRefreshToken(): Promise<void> {
-  if (typeof window === "undefined") return;
-  const rt = localStorage.getItem("cs_refresh");
-  if (!rt) return;
-  try {
-    const res = await fetch(
-      `${BASE}/auth/refresh?refreshToken=${encodeURIComponent(rt)}`,
-      { method: "POST" }
-    );
-    if (res.ok) {
-      const d = await res.json();
-      if (d.accessToken)  localStorage.setItem("cs_access",  d.accessToken);
-      if (d.refreshToken) localStorage.setItem("cs_refresh", d.refreshToken);
-    }
-  } catch { /* silently ignore */ }
-}
-
-async function textPost(path: string, body?: object): Promise<string> {
-  if (typeof window === "undefined") return "";
-  const token = localStorage.getItem("cs_access");
-  const res = await fetch(`${BASE}${path}`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
-    ...(body ? { body: JSON.stringify(body) } : {}),
-  });
-  const text = await res.text();
-  if (!res.ok) {
-    try { const j = JSON.parse(text); throw new Error(j.message || j.error || `Error ${res.status}`); }
-    catch (e) { if (e instanceof SyntaxError) throw new Error(text || `Error ${res.status}`); throw e; }
-  }
-  return text;
-}
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 type WizardStep = "start" | "otp-sent" | "docs" | "submitted";
@@ -587,8 +545,9 @@ export default function BecomeCreatorPage() {
   // Route to correct step based on KYC status
   useEffect(() => {
     if (loading || !user) return;
+    if (user.roles.includes("CREATOR") && kycStatus === "APPROVED") { router.replace("/dashboard/my-campaigns"); return; }
     if (kycStatus === "PENDING_SUBMISSION" || kycStatus === "REJECTED") setStep("docs");
-  }, [loading, user, kycStatus]);
+  }, [loading, user, kycStatus, router]);
 
   // GSAP page entrance
   useEffect(() => {
@@ -657,7 +616,7 @@ export default function BecomeCreatorPage() {
 
   // ── Step 1: Send OTP ──────────────────────────────────────────────────────────
   const handleSendOtp = useCallback(() => run(async () => {
-    await textPost("/api/creator/send-otp");
+    await creatorApi.sendOtp();
     setOtpDigits(["", "", "", "", "", ""]);
     setStep("otp-sent");
     setSuccessMsg(`OTP sent to ${user?.email}. Valid for 10 minutes.`);
@@ -667,9 +626,9 @@ export default function BecomeCreatorPage() {
   // ── Step 2: Verify OTP ────────────────────────────────────────────────────────
   const handleVerifyOtp = useCallback(() => run(async () => {
     if (otpValue.length !== 6) throw new Error("Please enter all 6 digits");
-    await textPost("/api/creator/verify-otp", { otp: otpValue });
+    await creatorApi.verifyOtp(otpValue);
     // Safe refresh — bypasses request<T>() redirect side-effect
-    await safeRefreshToken();
+    if (!await refreshSession()) throw new Error("Your session could not be updated. Sign in again to continue verification.");
     await refetch();
     setSuccessMsg("Email verified! Now upload your KYC documents.");
     setStep("docs");

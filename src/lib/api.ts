@@ -73,10 +73,21 @@ export function refreshSession(): Promise<boolean> {
       return true;
     } catch { return false; }
   };
-  const locks = typeof navigator === "undefined" ? undefined : navigator.locks;
-  const run: Promise<boolean> = locks ? locks.request("cs-token-refresh", rotate) : rotate();
-  refreshInFlight = run.catch(() => false).finally(() => { refreshInFlight = null; });
-  return refreshInFlight;
+  
+const locks = typeof navigator === "undefined" ? undefined : navigator.locks;
+
+const run: Promise<boolean> = Promise.resolve(
+    locks ? locks.request("cs-token-refresh", rotate) : rotate()
+);
+
+refreshInFlight = run
+    .catch(() => false)
+    .finally(() => {
+        refreshInFlight = null;
+    });
+
+return refreshInFlight;
+
 }
 
 async function request<T>(

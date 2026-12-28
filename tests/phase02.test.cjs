@@ -24,7 +24,7 @@ test('concurrent refresh calls share one request and unwrap the API response',as
 });
 test('concurrent protected requests retry after one refresh',async()=>{
  global.window={};global.localStorage=storage();const api=load('src/lib/api.ts');api.tokenStorage.set('old','refresh');let refreshes=0;
- global.fetch=async (url,options)=>{if(url.includes('/auth/refresh?')){refreshes++;await new Promise(r=>setTimeout(r,10));return Response.json({success:true,data:{accessToken:'new',refreshToken:'next'}});}if(options.headers.Authorization==='Bearer old')return Response.json({message:'expired'},{status:401});assert.equal(options.headers.Authorization,'Bearer new');return Response.json({success:true,data:[]});};
+ global.fetch=async (url,options)=>{if(url.includes('/auth/refresh')){refreshes++;await new Promise(r=>setTimeout(r,10));return Response.json({success:true,data:{accessToken:'new',refreshToken:'next'}});}if(options.headers.Authorization==='Bearer old')return Response.json({message:'expired'},{status:401});assert.equal(options.headers.Authorization,'Bearer new');return Response.json({success:true,data:[]});};
  assert.deepEqual(await Promise.all([api.savedApi.getSaved(),api.backerApi.backedProjects()]),[[],[]]);assert.equal(refreshes,1);
 });
 test('logout during refresh cannot restore an old session',async()=>{

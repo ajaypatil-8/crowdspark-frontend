@@ -59,7 +59,12 @@ export function refreshSession(): Promise<boolean> {
     const current = tokenStorage.getRefresh();
     if (current !== rt) return current !== null;
     try {
-      const res = await fetch(`${BASE_URL}/auth/refresh?refreshToken=${encodeURIComponent(rt)}`, { method: "POST", headers: { Accept: "application/json" } });
+      // The token goes in the body: URLs are written to server logs.
+      const res = await fetch(`${BASE_URL}/auth/refresh`, {
+        method: "POST",
+        headers: { Accept: "application/json", "Content-Type": "application/json" },
+        body: JSON.stringify({ refreshToken: rt }),
+      });
       if (!res.ok) return false;
       const body = await res.json();
       const d: LoginResponse = body && "data" in body && "success" in body ? body.data : body;
@@ -322,10 +327,10 @@ export const authApi = {
     request<void>("/auth/send-verification-email", { method: "POST" }),
 
   refresh: async (refreshToken: string): Promise<LoginResponse> => {
-    const data = await request<LoginResponse>(
-      `/auth/refresh?refreshToken=${encodeURIComponent(refreshToken)}`,
-      { method: "POST" }
-    );
+    const data = await request<LoginResponse>("/auth/refresh", {
+      method: "POST",
+      body: JSON.stringify({ refreshToken }),
+    });
     tokenStorage.set(data.accessToken, data.refreshToken);
     return data;
   },

@@ -15,6 +15,8 @@ const ERROR_MESSAGES: Record<string, string> = {
   oauth_failed:         "OAuth sign-in failed. Please try again.",
   unsupported_provider: "That login provider is not supported.",
   account_suspended:    "Your account has been suspended. Contact support.",
+  link_requires_verification:
+    "This email already has a password account that was never verified. Sign in with your password, or use Forgot password. After a password reset, social sign-in works too.",
 };
 
 // ── Particle field canvas ─────────────────────────────────────────────────────

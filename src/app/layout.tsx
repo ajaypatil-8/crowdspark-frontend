@@ -91,6 +91,8 @@ export default function RootLayout({
                 var t = saved === "light" ? "light" : "dark";
                 document.documentElement.setAttribute("data-theme", t);
               } catch(e) {}
+              // Never leave a light-theme page hidden if the app fails to load.
+              setTimeout(function () { document.documentElement.setAttribute("data-theme-ready", ""); }, 4000);
             `,
           }}
         />

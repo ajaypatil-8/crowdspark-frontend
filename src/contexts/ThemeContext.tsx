@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState, ReactNode, useCallback } from "react";
+import { createContext, useCallback, useContext, useEffect, useSyncExternalStore, ReactNode } from "react";
 
 type Theme = "dark" | "light";
 
@@ -16,39 +16,46 @@ const ThemeContext = createContext<ThemeContextType>({
   isDark: true,
 });
 
+// The inline script in app/layout.tsx sets data-theme on <html> before the first
+// paint, and that attribute is the source of truth. Reading it through a store means
+// the app renders once: no hidden first render and no remount.
+const listeners = new Set<() => void>();
+
+const readTheme = (): Theme =>
+  document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark";
+const serverTheme = (): Theme => "dark";
+
+function applyTheme(next: Theme) {
+  document.documentElement.setAttribute("data-theme", next);
+  listeners.forEach((notify) => notify());
+}
+
+function subscribe(notify: () => void) {
+  listeners.add(notify);
+  // Keep other open tabs in step.
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === "cs_theme") applyTheme(e.newValue === "light" ? "light" : "dark");
+  };
+  window.addEventListener("storage", onStorage);
+  return () => {
+    listeners.delete(notify);
+    window.removeEventListener("storage", onStorage);
+  };
+}
+
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [theme, setTheme] = useState<Theme>("dark");
-  const [mounted, setMounted] = useState(false);
+  const theme = useSyncExternalStore(subscribe, readTheme, serverTheme);
 
+  // globals.css hides a light-theme page until React has rendered it in light mode.
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      try {
-        const saved = localStorage.getItem("cs_theme") ?? localStorage.getItem("cs-theme");
-        const preferred: Theme = saved === "light" ? "light" : "dark";
-        setTheme(preferred);
-        document.documentElement.setAttribute("data-theme", preferred);
-      } catch {
-        document.documentElement.setAttribute("data-theme", "dark");
-      }
-      setMounted(true);
-    }, 0);
-    return () => window.clearTimeout(timer);
-  }, []);
-
-  const toggleTheme = useCallback(() => {
-    const next: Theme = theme === "dark" ? "light" : "dark";
-    setTheme(next);
-    try { localStorage.setItem("cs_theme", next); } catch {}
-    document.documentElement.setAttribute("data-theme", next);
+    if (theme === readTheme()) document.documentElement.setAttribute("data-theme-ready", "");
   }, [theme]);
 
-  if (!mounted) {
-    return (
-      <div style={{ visibility: "hidden", minHeight: "100vh" }}>
-        {children}
-      </div>
-    );
-  }
+  const toggleTheme = useCallback(() => {
+    const next: Theme = readTheme() === "dark" ? "light" : "dark";
+    try { localStorage.setItem("cs_theme", next); } catch {}
+    applyTheme(next);
+  }, []);
 
   return (
     <ThemeContext.Provider value={{ theme, toggleTheme, isDark: theme === "dark" }}>
